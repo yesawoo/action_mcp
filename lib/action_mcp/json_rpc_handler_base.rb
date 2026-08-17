@@ -45,6 +45,37 @@ module ActionMCP
 
       # Task notifications
       NOTIFICATIONS_TASKS_STATUS = "notifications/tasks/status"
+
+      # Top-level method names this server has a handler for. Kept in sync
+      # with Server::JsonRpcHandler#route_to_handler's dispatch table -- used
+      # by ApplicationController to recognize (and gracefully reject, instead
+      # of gating on session/protocol-version prerequisites) requests for
+      # methods this server doesn't implement, such as a newer or
+      # speculative client capability probe.
+      KNOWN = [
+        PING, INITIALIZE, COMPLETION_COMPLETE,
+        RESOURCES_LIST, RESOURCES_TEMPLATES_LIST, RESOURCES_READ, RESOURCES_SUBSCRIBE, RESOURCES_UNSUBSCRIBE,
+        PROMPTS_GET, PROMPTS_LIST,
+        TOOLS_LIST, TOOLS_CALL,
+        LOGGING_SET_LEVEL,
+        NOTIFICATIONS_INITIALIZED, NOTIFICATIONS_CANCELLED, NOTIFICATIONS_PROGRESS, NOTIFICATIONS_ROOTS_LIST_CHANGED,
+        ELICITATION_CREATE,
+        TASKS_GET, TASKS_RESULT, TASKS_LIST, TASKS_CANCEL,
+        NOTIFICATIONS_TASKS_STATUS
+      ].freeze
+
+      # Prefix patterns route_to_handler dispatches by regex rather than an
+      # exact Methods constant (e.g. future resources/*, tools/*, etc.).
+      KNOWN_PREFIXES = [ %r{^prompts/}, %r{^resources/}, %r{^tools/}, %r{^tasks/} ].freeze
+
+      # @param method_name [String, nil]
+      # @return [Boolean] whether this server has a dispatch handler for the
+      #   given top-level JSON-RPC method name.
+      def self.recognized?(method_name)
+        return false unless method_name.is_a?(String)
+
+        KNOWN.include?(method_name) || KNOWN_PREFIXES.any? { |pattern| method_name.match?(pattern) }
+      end
     end
 
     delegate :initialize!, :initialized?, to: :transport

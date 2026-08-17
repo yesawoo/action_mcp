@@ -78,6 +78,10 @@ module ActionMCP
         return render_jsonrpc_error(validation_error.code, validation_error.message, request_id(payload))
       end
 
+      if unrecognized_method_request?(payload, is_initialize_request)
+        return render_jsonrpc_error(:method_not_found, "Method not found: #{payload.method}", request_id(payload))
+      end
+
       session = if is_initialize_request
                   if session_id
                     existing_session = load_session(session_id)
@@ -229,6 +233,22 @@ module ActionMCP
 
     def ping_request?(payload)
       payload.is_a?(JSON_RPC::Request) && payload.method == JsonRpcHandlerBase::Methods::PING
+    end
+
+    # Whether this is a JSON-RPC *request* (i.e. expects a response, unlike a
+    # notification) for a method this server has no handler for. Checked
+    # before session/protocol-version prerequisites are enforced, since those
+    # prerequisites are meaningless for a method the dispatcher doesn't
+    # recognize -- a client speaking a newer MCP vocabulary (e.g. a
+    # speculative capability probe, or any future method this server hasn't
+    # been updated to support) should get a normal JSON-RPC
+    # "method not found" response, not a transport-level failure that looks
+    # like a broken connection.
+    def unrecognized_method_request?(payload, initialize_request)
+      return false if initialize_request
+      return false unless payload.is_a?(JSON_RPC::Request)
+
+      !JsonRpcHandlerBase::Methods.recognized?(payload.method)
     end
 
     def lifecycle_allows?(payload, session, initialize_request)
